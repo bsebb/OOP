@@ -64,3 +64,17 @@ public:
     explicit QueueEmptyException(const std::string& queueKind)
         : QueueException("dequeue() on an empty " + queueKind + " queue") {}
 };
+
+// A valid car that no station could take: either no station has the right
+// fuel and restaurant, or every one that has them was full. Thrown by
+// Dispatcher::dispatch, caught by the read loop, counted as unserved.
+class NoStationException final : public StationError {
+public:
+    NoStationException(long long carId, const std::string& why)
+        : StationError("no station for car " + std::to_string(carId) + ": " + why), id(carId) {}
+
+    long long getCarId() const { return id; }
+
+private:
+    long long id;
+};
