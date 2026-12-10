@@ -18,7 +18,7 @@ void Logger::log(LogLevel msgLevel, const std::string& message) const {
     if (!isEnabled(msgLevel)) {
         return;
     }
-    sink->write(formatter->apply(msgLevel, name, message));
+    sink->write(formatter->format(msgLevel, name, message));
 }
 
 void Logger::trace(const std::string& message) const { log(LogLevel::TRACE, message); }

@@ -3,11 +3,12 @@
 #include <string>
 #include "LogLevel.h"
 
+// Turns one log event into the finished line. The logger does not care
+// whether that line is a pattern or a JSON object.
 class Formatter {
 public:
-    static std::string format;
+    virtual ~Formatter() = default;
 
-    Formatter(const std::string& fmt);
-
-    std::string apply(LogLevel lvl, const std::string& name, const std::string& message);
+    virtual std::string format(LogLevel level, const std::string& loggerName,
+                               const std::string& message) const = 0;
 };
