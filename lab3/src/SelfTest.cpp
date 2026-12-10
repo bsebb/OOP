@@ -3,10 +3,18 @@
 #include <memory>
 #include <string>
 #include "ArrayQueue.h"
+#include "CarStation.h"
 #include "CircularQueue.h"
+#include "ElectricStation.h"
+#include "GasStation.h"
+#include "NoDining.h"
+#include "PeopleDinner.h"
+#include "RobotDinner.h"
+#include "Stats.h"
 #include "ConsoleSink.h"
 #include "Exceptions.h"
 #include "LinkedQueue.h"
+#include "LoggerFactory.h"
 #include "Logger.h"
 #include "PatternFormatter.h"
 
@@ -86,6 +94,47 @@ void queueTests(const Logger& log) {
     check(log, ordered, "array(4): order kept when growing from a shifted head");
 }
 
+void stationTests(const Logger& log, const LoggerFactory& loggers) {
+    Stats stats;
+    CarStation north("north", std::make_unique<CircularQueue<Car>>(2),
+                     std::make_unique<ElectricStation>(stats, loggers.create("north/ElectricStation")),
+                     std::make_unique<PeopleDinner>(stats, loggers.create("north/PeopleDinner")),
+                     loggers.create("Station north"));
+    CarStation express("express", std::make_unique<LinkedQueue<Car>>(),
+                       std::make_unique<GasStation>(stats, loggers.create("express/GasStation")),
+                       std::make_unique<NoDining>(), loggers.create("Station express"));
+    CarStation pumpkin("pump-kin", std::make_unique<ArrayQueue<Car>>(1),
+                       std::make_unique<GasStation>(stats, loggers.create("pump-kin/GasStation")),
+                       std::make_unique<RobotDinner>(stats, loggers.create("pump-kin/RobotDinner")),
+                       loggers.create("Station pump-kin"));
+
+    const Car electricPeopleDining(1, CarType::ELECTRIC, Passengers::PEOPLE, true, 30);
+    const Car electricRobotsDining(2, CarType::ELECTRIC, Passengers::ROBOTS, true, 25);
+    const Car electricRobots(3, CarType::ELECTRIC, Passengers::ROBOTS, false, 20);
+    const Car gasPeople(4, CarType::GAS, Passengers::PEOPLE, false, 40);
+    const Car gasPeopleDining(5, CarType::GAS, Passengers::PEOPLE, true, 35);
+    const Car gasRobotsDining(6, CarType::GAS, Passengers::ROBOTS, true, 15);
+
+    check(log, north.canServe(electricPeopleDining), "north takes electric people who dine");
+    check(log, !north.canServe(electricRobotsDining), "north refuses robots who want dinner");
+    check(log, north.canServe(electricRobots), "north takes robots who do not dine");
+    check(log, !north.canServe(gasPeople), "north refuses gas cars");
+    check(log, express.canServe(gasPeople), "express (NONE) takes a gas car that does not dine");
+    check(log, !express.canServe(gasPeopleDining), "express (NONE) refuses a dining car");
+    check(log, pumpkin.canServe(gasRobotsDining), "pump-kin takes gas robots who dine");
+
+    north.addCar(electricPeopleDining);
+    north.addCar(electricRobots);
+    check(log, north.isFull(), "north (circular 2) is full after two cars");
+    express.addCar(gasPeople);
+    pumpkin.addCar(gasRobotsDining);
+    pumpkin.addCar(gasRobotsDining); // the array queue grows from 1
+    const std::size_t served = north.serveCars() + express.serveCars() + pumpkin.serveCars();
+    check(log, served == 5 && stats.getServed() == 5, "5 cars served, one shared Stats counted 5");
+    check(log, stats.toOneLine().find("\"CONSUMPTION\": {\"ELECTRIC\": 50, \"GAS\": 70}") != std::string::npos,
+          "consumption summed across stations: " + stats.toOneLine());
+}
+
 } // namespace
 
 int runSelfTest() {
@@ -94,6 +143,10 @@ int runSelfTest() {
                      std::make_shared<PatternFormatter>("[%l] %n: %m"), std::make_shared<ConsoleSink>());
     log.info("queues with int and std::string");
     queueTests(log);
+    log.info("hard-coded cars through hand-built stations");
+    const LoggerFactory loggers(LogLevel::INFO, std::make_shared<PatternFormatter>("[%l] %n: %m"),
+                                std::make_shared<ConsoleSink>());
+    stationTests(log, loggers);
     log.info(failures == 0 ? "self-test passed" : std::to_string(failures) + " check(s) failed");
     return failures == 0 ? 0 : 1;
 }

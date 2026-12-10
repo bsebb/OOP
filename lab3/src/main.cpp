@@ -8,6 +8,8 @@
 #include "Logger.h"
 #include "LoggerFactory.h"
 #include "SelfTest.h"
+#include "StationFactory.h"
+#include "Stats.h"
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -26,6 +28,10 @@ int main(int argc, char* argv[]) {
 
     const LoggerFactory loggers = LoggerFactory::fromConfig(config);
     const Logger logger = loggers.create("Main");
+    Stats stats;
+    const StationFactory stationFactory(stats, loggers);
+    const std::vector<std::unique_ptr<CarStation>> stations = stationFactory.createAll(config);
+
     const std::unique_ptr<CarReader> reader = CarReaderFactory::fromConfig(config, loggers);
 
     int valid = 0, rejected = 0;
