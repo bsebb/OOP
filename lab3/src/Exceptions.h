@@ -43,3 +43,24 @@ private:
     std::size_t record;
     std::string reason;
 };
+
+// Base for the two ways a queue can refuse an operation.
+class QueueException : public StationError {
+public:
+    explicit QueueException(const std::string& message) : StationError(message) {}
+};
+
+// enqueue() on a queue that has no room left. Only CircularQueue throws it.
+class QueueFullException final : public QueueException {
+public:
+    QueueFullException(const std::string& queueKind, std::size_t capacity)
+        : QueueException(queueKind + " queue is full (capacity " + std::to_string(capacity) + ")") {}
+};
+
+// dequeue() on an empty queue. Asking for a car that is not there is a bug
+// in the caller, so it fails loudly instead of handing back nothing.
+class QueueEmptyException final : public QueueException {
+public:
+    explicit QueueEmptyException(const std::string& queueKind)
+        : QueueException("dequeue() on an empty " + queueKind + " queue") {}
+};

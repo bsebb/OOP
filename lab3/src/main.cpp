@@ -7,9 +7,13 @@
 #include "Exceptions.h"
 #include "Logger.h"
 #include "LoggerFactory.h"
+#include "SelfTest.h"
 
 int main(int argc, char* argv[]) {
-    const std::string configPath = argc > 1 ? argv[1] : "config.txt";
+    if (argc < 2) {
+        return runSelfTest();
+    }
+    const std::string configPath = argv[1];
 
     std::optional<Config> loaded;
     try {
