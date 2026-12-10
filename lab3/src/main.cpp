@@ -1,24 +1,27 @@
-#include <memory>
-#include <vector>
-#include "ConsoleSink.h"
-#include "FileSink.h"
-#include "JsonFormatter.h"
+#include <filesystem>
+#include <iostream>
+#include "Config.h"
 #include "Logger.h"
-#include "MultiSink.h"
-#include "PatternFormatter.h"
+#include "LoggerFactory.h"
 
-int main() {
-    std::vector<std::unique_ptr<Sink>> children;
-    children.push_back(std::make_unique<ConsoleSink>());
-    children.push_back(std::make_unique<FileSink>("app.log"));
-    std::shared_ptr<Sink> both = std::make_shared<MultiSink>(std::move(children));
+int main(int argc, char* argv[]) {
+    const std::string configPath = argc > 1 ? argv[1] : "config.txt";
 
-    Logger plain("Main", LogLevel::TRACE, std::make_shared<PatternFormatter>("[%t] [%l] %n: %m"), both);
-    plain.info("Hello"); // on the screen AND in app.log
-    plain.info("name in message: %n stays as is");
+    std::optional<Config> loaded;
+    try {
+        loaded.emplace(Config::load(configPath));
+    } catch (const std::filesystem::filesystem_error& e) {
+        std::cerr << "[ERROR] Main: config file '" << configPath << "' not found (" << e.code().message() << ")\n";
+        return 1;
+    }
+    const Config& config = *loaded;
 
-    Logger json("Dispatcher", LogLevel::TRACE, std::make_shared<JsonFormatter>(), both);
-    json.error("No station for car 7");
-    json.warn("quotes \"inside\", a back\\slash and a\ttab: all escaped");
+    // a ConfigException from here is not caught: the program stops
+    const LoggerFactory loggers = LoggerFactory::fromConfig(config);
+    const Logger logger = loggers.create("Main");
+    logger.trace("trace line");
+    logger.info("Hello from " + configPath);
+    logger.warn("a message with \"quotes\": and colons");
+    logger.error("No station for car 7");
     return 0;
 }

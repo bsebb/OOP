@@ -1,0 +1,8 @@
+# Demo config for Part A: console output with a pattern.
+# Lines starting with # are comments. Empty lines are ignored.
+log.level = INFO
+log.sinks = console
+log.file = app.log
+# pattern or structured (json also works)
+log.format = pattern
+log.pattern = [%t] [%l] %n: %m
