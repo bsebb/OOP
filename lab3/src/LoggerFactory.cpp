@@ -3,10 +3,12 @@
 #include <filesystem>
 #include <sstream>
 #include <vector>
+#include "AsyncSink.h"
 #include "ConsoleSink.h"
 #include "Exceptions.h"
 #include "FileSink.h"
 #include "JsonFormatter.h"
+#include "LinkedQueue.h"
 #include "MultiSink.h"
 #include "PatternFormatter.h"
 
@@ -121,6 +123,10 @@ LoggerFactory LoggerFactory::fromConfig(const Config& config) {
         sink = std::move(sinks.front());
     } else {
         sink = std::make_unique<MultiSink>(std::move(sinks));
+    }
+    if (asyncText == "true") {
+        // unbounded buffer: a full queue would mean dropping or blocking on log lines
+        sink = std::make_unique<AsyncSink>(std::move(sink), std::make_unique<LinkedQueue<std::string>>());
     }
 
     LoggerFactory factory(*level, std::move(formatter), std::move(sink));
